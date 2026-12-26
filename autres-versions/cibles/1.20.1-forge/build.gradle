@@ -1,0 +1,46 @@
+plugins {
+    id 'java-library'
+    id 'idea'
+    id 'net.neoforged.moddev.legacyforge' version '2.0.148'
+    id 'com.gradleup.shadow' version '9.4.3'
+}
+
+ext.mc = '1.20.1'
+ext.loader = 'forge'
+apply from: '../../commun.gradle'
+
+// Minecraft 1.20.1 tourne sous Java 17
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+
+legacyForge {
+    enable {
+        if (project.hasProperty('neoforge')) neoForgeVersion = "${minecraft_version}-${neoforge_version}"
+        else forgeVersion = "${minecraft_version}-${forge_version}"
+    }
+    runs {
+        client { client() }
+        server {
+            server()
+            programArgument '--nogui'
+        }
+    }
+    mods {
+        "${mod_id}" { sourceSet(sourceSets.main) }
+    }
+}
+dependencies {
+    // Les bibliothèques doivent aussi être visibles quand on lance le jeu depuis le projet
+    configurations.shade.dependencies.each { additionalRuntimeClasspath it }
+}
+
+processResources {
+    def valeurs = remplacements
+    inputs.properties valeurs
+    filesMatching('META-INF/mods.toml') { expand valeurs }
+}
+
+// Forge 1.20.1 tourne avec les noms « SRG » : le jar complet est renommé pour marcher chez les joueurs
+tasks.named('shadowJar') { archiveClassifier = 'noms-mojang' }
+def jarFinal = obfuscation.reobfuscate(tasks.named('shadowJar'), sourceSets.main) { archiveClassifier = '' }
+tasks.named('reobfJar') { archiveClassifier = 'slim-srg' }
+tasks.named('assemble') { dependsOn jarFinal }

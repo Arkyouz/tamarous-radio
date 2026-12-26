@@ -1,0 +1,43 @@
+plugins {
+    // Minecraft 1.20.1 est encore obfusqué : la version « remap » de Loom, avec les noms de Mojang
+    id 'net.fabricmc.fabric-loom-remap' version "${loom_version}"
+    id 'com.gradleup.shadow' version '9.4.3'
+}
+
+ext.mc = '1.20.1'
+ext.loader = 'fabric'
+apply from: '../../commun.gradle'
+
+repositories {
+    maven {
+        url = 'https://maven.terraformersmc.com/releases'
+        content { includeGroup 'com.terraformersmc' }
+    }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    mappings loom.officialMojangMappings()
+    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+    // Facultatif chez le joueur : bouton des réglages
+    modCompileOnly("com.terraformersmc:modmenu:${project.modmenu_version}") { transitive = false }
+}
+
+processResources {
+    def valeurs = remplacements
+    inputs.properties valeurs
+    filesMatching('fabric.mod.json') { expand valeurs }
+}
+
+// Minecraft 1.20.1 tourne sous Java 17
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+tasks.withType(JavaCompile).configureEach { it.options.release = 17 }
+
+// Le jar complet (avec ses bibliothèques) est renommé avec les noms que Fabric utilise chez les joueurs
+tasks.named('shadowJar') { archiveClassifier = 'noms-mojang' }
+tasks.named('remapJar') {
+    dependsOn 'shadowJar'
+    inputFile = tasks.named('shadowJar').flatMap { it.archiveFile }
+    archiveClassifier = ''
+}

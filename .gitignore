@@ -34,6 +34,7 @@ bin/
 
 ### Minecraft Modding ###
 run/
+run-autotest/
 !**/src/**/run/
 **/src/generated/**/.cache/
 repo/

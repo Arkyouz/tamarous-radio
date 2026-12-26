@@ -1,0 +1,73 @@
+// Partagé par toutes les cibles. Chaque cible définit « ext.mc » (version de Minecraft) et « ext.loader »
+// avant d'appliquer ce fichier (apply from: '../../commun.gradle').
+//
+// Le code d'une cible = versions/commun/java + versions/<mc>/java (partagés) + src/main/java de la cible (propre au loader).
+// La version NeoForge 1.21.1 est à la racine du dépôt.
+
+def racine = rootProject.file('../..')
+def props = new Properties()
+new File(racine, 'mod.properties').withReader('UTF-8') { props.load(it) }
+props.each { k, v -> ext.set(k, v) }
+
+version = "${props.mod_version}+${mc}-${loader}"
+group = props.mod_group_id
+base { archivesName = props.archives_name }
+
+// (versions/commun-fabric : ce que partagent les deux cibles Fabric)
+sourceSets.main.java.srcDirs += [new File(racine, "versions/commun-$loader/java"), new File(racine, "versions/commun/java"), new File(racine, "versions/$mc/java")]
+sourceSets.main.resources.srcDirs += [new File(racine, "ressources/commun"), new File(racine, "ressources/$mc")]
+
+repositories {
+    // NewPipe Extractor (recherche et son YouTube) et nanojson ne sont publiés que sur JitPack
+    maven {
+        url = 'https://jitpack.io'
+        content { includeGroup 'com.github.TeamNewPipe' }
+    }
+    mavenCentral()
+}
+
+// Bibliothèques à ranger dans le jar du mod
+configurations {
+    shade
+    implementation.extendsFrom shade
+}
+dependencies {
+    [
+            "com.github.TeamNewPipe:NewPipeExtractor:${props.newpipe_version}",
+            "com.github.TeamNewPipe:nanojson:${props.nanojson_version}",
+            'org.jsoup:jsoup:1.23.2',
+            'com.google.protobuf:protobuf-javalite:4.36.2',
+            'org.mozilla:rhino:1.8.1',
+            'io.github.jaredmdobson:concentus:1.0.2',
+            'com.googlecode.soundlibs:jlayer:1.0.1.4',
+    ].each { lib -> shade(lib) { transitive = false } }
+    compileOnly 'com.google.code.findbugs:jsr305:3.0.2'
+}
+
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+
+// Le jar final : le mod + ses bibliothèques renommées. Sans ce renommage, une bibliothèque déjà présente
+// dans un autre mod (WorldEdit embarque Rhino sous org.mozilla) empêcherait le jeu de démarrer.
+tasks.named('shadowJar') {
+    configurations = [project.configurations.shade]
+    archiveClassifier = ''
+    from(new File(racine, 'LICENSE'))
+    def lib = 'fr.tamarou.radio.lib'
+    relocate 'org.mozilla', "${lib}.mozilla"
+    relocate 'org.jsoup', "${lib}.jsoup"
+    relocate 'com.google.protobuf', "${lib}.protobuf"
+    relocate 'org.schabi.newpipe', "${lib}.newpipe"
+    relocate 'com.grack.nanojson', "${lib}.nanojson"
+    relocate 'io.github.jaredmdobson.concentus', "${lib}.concentus"
+    relocate 'javazoom', "${lib}.javazoom"
+    exclude '**/module-info.class', 'META-INF/versions/**', 'META-INF/maven/**', 'META-INF/*.SF', 'META-INF/*.RSA', 'META-INF/*.DSA'
+    mergeServiceFiles()
+    // Les bibliothèques annoncent « Multi-Release », mais leurs dossiers META-INF/versions sont retirés plus haut :
+    // Forge 1.20.1 plante au démarrage si l'annonce reste
+    addMultiReleaseAttribute = false
+}
+tasks.named('jar') { archiveClassifier = 'slim' }
+tasks.named('assemble') { dependsOn 'shadowJar' }
+
+// Valeurs à remplacer dans les fichiers de description du mod (mods.toml, fabric.mod.json)
+ext.remplacements = ['mod_id', 'mod_name', 'mod_license', 'mod_authors', 'mod_version', 'mod_description'].collectEntries { [it, props[it]] } + [minecraft: mc]

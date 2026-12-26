@@ -1,0 +1,2 @@
+- If YouTube refuses a song, the radio now asks again by itself instead of staying silent (it could last up to 2 hours).
+- Two French texts that did not fit in the Radios tab are shorter.

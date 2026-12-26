@@ -30,8 +30,21 @@ public final class Sonde {
         t0 = System.currentTimeMillis();
         String url = YouTubeAudio.audioUrl(t.videoId());
         System.out.println("Adresse audio en " + (System.currentTimeMillis() - t0) + " ms");
-        mesure("Chanson depuis le début", new WebmOpusSource(new ChunkedHttpStream(url), 0), 5);
-        mesure("Chanson à partir de 60 s", new WebmOpusSource(new ChunkedHttpStream(url), 60_000), 5);
+        mesure("Chanson depuis le début", new WebmOpusSource(new ChunkedHttpStream(url, () -> YouTubeAudio.audioUrl(t.videoId())), 0), 5);
+        mesure("Chanson à partir de 60 s", new WebmOpusSource(new ChunkedHttpStream(url, () -> YouTubeAudio.audioUrl(t.videoId())), 60_000), 5);
+
+        // Une adresse que le serveur refuse (403), comme YouTube le fait parfois : le son doit quand même arriver
+        var refus = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+        int[] demandes = new int[1];
+        refus.createContext("/", x -> { x.sendResponseHeaders(403, -1); x.close(); });
+        refus.start();
+        String refusee = "http://127.0.0.1:" + refus.getAddress().getPort() + "/";
+        mesure("Chanson, 1re adresse refusée", new WebmOpusSource(new ChunkedHttpStream(refusee, () -> {
+            demandes[0]++;
+            return YouTubeAudio.audioUrl(t.videoId());
+        }), 0), 5);
+        System.out.println("  adresses redemandées : " + demandes[0]);
+        refus.stop(0);
 
         var st = RadioBrowser.search("fip", "FR", null);
         System.out.println("Annuaire « fip » : " + st.size() + " radios" + (st.isEmpty() ? "" : ", 1re : " + st.getFirst().name() + " " + st.getFirst().url()));

@@ -468,7 +468,7 @@ public final class RadioClient {
                 String url = audioUrl(e.ref());
                 long skip = Math.max(0, offsetMs.getAsLong());
                 RadioMod.LOGGER.debug("Chanson prête : {}, départ à {} ms", e.display(), skip);
-                return new WebmOpusSource(new ChunkedHttpStream(url), skip);
+                return new WebmOpusSource(new ChunkedHttpStream(url, () -> newAudioUrl(e.ref())), skip);
             }
             case DISC -> {
                 var level = Minecraft.getInstance().level;
@@ -538,6 +538,13 @@ public final class RadioClient {
             AUDIO_URLS.remove(videoId);
             throw e;
         }
+    }
+
+    /** L'adresse gardée ne marche plus : on l'oublie et on en redemande une. */
+    private static String newAudioUrl(String videoId) throws Exception {
+        RadioMod.LOGGER.debug("Adresse refusée par YouTube, nouvelle demande : {}", videoId);
+        AUDIO_URL_TIME.remove(videoId);
+        return audioUrl(videoId);
     }
 
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {

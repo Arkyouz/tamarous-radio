@@ -1,0 +1,57 @@
+plugins {
+    id 'java-library'
+    id 'idea'
+    id 'net.minecraftforge.gradle' version '[7.0.17,8)'
+    id 'com.gradleup.shadow' version '9.4.3'
+}
+
+ext.mc = '1.21.1'
+ext.loader = 'forge'
+
+// Minecraft 1.21.1 tourne sous Java 21
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+repositories {
+    minecraft.mavenizer(it)
+    maven fg.forgeMaven
+    maven fg.minecraftLibsMaven
+}
+
+apply from: '../../commun.gradle'
+
+if (project.hasProperty('autotest')) sourceSets.main.java.srcDir 'src/autotest/java'
+
+minecraft {
+    mappings channel: 'official', version: project.minecraft_version
+
+    runs {
+        configureEach {
+            workingDir = layout.projectDirectory.dir('run')
+        }
+        // gradlew -Pautotest runClient : crée un monde plat, pose des radios, vérifie que le son sort, prend des captures, puis quitte
+        register('client') {
+            if (project.hasProperty('autotest')) {
+                args '--width', '1600', '--height', '900'
+                environment 'RADIO_SELFTEST', '1'
+            }
+        }
+        // gradlew -Pautotest runGameTestServer : vérifie la partie serveur (src/autotest, jamais dans le jar publié)
+        register('gameTestServer') {
+            systemProperty 'forge.enabledGameTestNamespaces', 'radio,minecraft'
+            workingDir = layout.projectDirectory.dir('run-autotest')
+        }
+        register('server') {
+            args '--nogui'
+        }
+    }
+}
+
+dependencies {
+    implementation minecraft.dependency("net.minecraftforge:forge:${project.minecraft_version}-${project.forge_version}")
+}
+
+processResources {
+    def valeurs = remplacements
+    inputs.properties valeurs
+    filesMatching('META-INF/mods.toml') { expand valeurs }
+}
